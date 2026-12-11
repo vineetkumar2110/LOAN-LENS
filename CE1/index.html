@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="LoanLens CE1: Vanilla HTML, CSS, and JavaScript loan EMI calculator, cost breakdown, offer comparison, and backend persistence."
+    />
+    <title>LoanLens CE1 | The True Cost of Borrowing</title>
+    <link rel="icon" type="image/svg+xml" href="./assets/logo.svg" />
+    <link rel="stylesheet" href="./css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="#calculator" class="brand">
+          <img src="./assets/logo.svg" alt="LoanLens logo" class="brand-logo" />
+          <div>
+            <span class="brand-name">LoanLens</span>
+            <span class="brand-tag">CE1 · Vanilla JS</span>
+          </div>
+        </a>
+
+        <nav class="main-nav" aria-label="Primary">
+          <button type="button" class="nav-tab is-active" data-tab="calculator">EMI Calculator</button>
+          <button type="button" class="nav-tab" data-tab="compare">Compare Offers</button>
+          <button type="button" class="nav-tab" data-tab="saved">Saved Loans (<span id="saved-count">0</span>)</button>
+        </nav>
+
+        <div class="api-status" id="api-status" title="CE2 Express API status">
+          <span class="status-dot"></span>
+          <span id="api-status-text">Checking CE2 API...</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="hero-band">
+      <div class="container">
+        <h1>Know the true cost of borrowing.</h1>
+        <p class="hero-sub">
+          Calculate your monthly EMI, uncover processing fees and upfront charges, compare two loan offers side by side, and store
+          verified loan records in MongoDB via the CE2 API.
+        </p>
+      </div>
+    </section>
+
+    <main class="container main-content">
+      <!-- TAB 1: EMI CALCULATOR -->
+      <section id="tab-calculator" class="tab-panel is-active" aria-labelledby="tab-btn-calc">
+        <div class="calc-layout">
+          <form id="emi-form" class="card form-card" novalidate>
+            <div class="card-head">
+              <h2>Loan Details</h2>
+              <button type="button" id="emi-reset-btn" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+
+            <div class="form-group">
+              <label for="calc-principal">Loan Amount (₹)</label>
+              <input id="calc-principal" name="principal" type="number" min="1000" max="100000000" step="1000" value="500000" required />
+              <p class="field-error" id="err-calc-principal"></p>
+            </div>
+
+            <div class="form-group">
+              <label for="calc-rate">Annual Interest Rate (%)</label>
+              <input id="calc-rate" name="annualRate" type="number" min="0" max="60" step="0.1" value="12" required />
+              <p class="field-error" id="err-calc-rate"></p>
+            </div>
+
+            <div class="form-group">
+              <label for="calc-months">Loan Tenure (Months)</label>
+              <input id="calc-months" name="months" type="number" min="1" max="120" step="1" value="36" required />
+              <div class="tenure-presets" aria-label="Quick tenure presets">
+                <button type="button" class="preset-btn" data-months="12">12 mo</button>
+                <button type="button" class="preset-btn" data-months="24">24 mo</button>
+                <button type="button" class="preset-btn is-selected" data-months="36">36 mo</button>
+                <button type="button" class="preset-btn" data-months="48">48 mo</button>
+                <button type="button" class="preset-btn" data-months="60">60 mo</button>
+              </div>
+              <p class="field-hint" id="calc-tenure-hint">3 yr</p>
+              <p class="field-error" id="err-calc-months"></p>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="calc-fee">Processing Fee</label>
+                <input id="calc-fee" name="processingFee" type="number" min="0" step="any" value="2" />
+                <p class="field-error" id="err-calc-fee"></p>
+              </div>
+              <div class="form-group">
+                <label for="calc-fee-type">Fee Type</label>
+                <select id="calc-fee-type" name="processingFeeType">
+                  <option value="percent">% of loan</option>
+                  <option value="flat">₹ flat</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="calc-other">Other Upfront Charges (₹)</label>
+              <input id="calc-other" name="otherCharges" type="number" min="0" step="any" value="500" />
+              <p class="field-hint">Documentation, stamp duty, or insurance deducted upfront.</p>
+              <p class="field-error" id="err-calc-other"></p>
+            </div>
+
+            <div id="emi-form-error" class="alert alert-error hidden" role="alert"></div>
+
+            <button type="submit" class="btn btn-primary btn-full" id="emi-submit-btn">Calculate True Cost</button>
+          </form>
+
+          <div class="results-col">
+            <div class="stats-grid">
+              <article class="stat-card stat-brand">
+                <span class="stat-label">Monthly EMI</span>
+                <strong class="stat-value tabular" id="res-emi">—</strong>
+                <span class="stat-note" id="res-source">Waiting for calculation</span>
+              </article>
+              <article class="stat-card">
+                <span class="stat-label">Total Interest</span>
+                <strong class="stat-value tabular" id="res-interest">—</strong>
+                <span class="stat-note">Interest paid over tenure</span>
+              </article>
+              <article class="stat-card stat-cost">
+                <span class="stat-label">Upfront Charges</span>
+                <strong class="stat-value tabular" id="res-charges">—</strong>
+                <span class="stat-note" id="res-charges-note">Processing fee + other</span>
+              </article>
+              <article class="stat-card stat-cost">
+                <span class="stat-label">Total Borrowing Cost</span>
+                <strong class="stat-value tabular" id="res-borrowing-cost">—</strong>
+                <span class="stat-note">Interest + upfront charges</span>
+              </article>
+              <article class="stat-card">
+                <span class="stat-label">Total Repayment</span>
+                <strong class="stat-value tabular" id="res-total-payable">—</strong>
+                <span class="stat-note" id="res-net-disbursed">Net disbursed: —</span>
+              </article>
+              <article class="stat-card">
+                <span class="stat-label">Effective Annual Rate</span>
+                <strong class="stat-value tabular" id="res-effective-rate">—</strong>
+                <span class="stat-note" id="res-advertised-rate">Advertised: —</span>
+              </article>
+            </div>
+
+            <section class="card">
+              <h2>Borrowing Cost Breakdown</h2>
+              <p class="muted-text">See how your total cash outflow splits across principal, interest, and upfront fees.</p>
+              <div class="breakdown-bar" aria-label="Cost breakdown bar">
+                <div class="seg seg-principal" id="bar-principal" style="width: 75%"></div>
+                <div class="seg seg-interest" id="bar-interest" style="width: 20%"></div>
+                <div class="seg seg-fees" id="bar-fees" style="width: 5%"></div>
+              </div>
+              <ul class="breakdown-legend">
+                <li><span class="swatch swatch-principal"></span>Principal: <strong class="tabular" id="leg-principal">—</strong></li>
+                <li><span class="swatch swatch-interest"></span>Interest: <strong class="tabular" id="leg-interest">—</strong></li>
+                <li><span class="swatch swatch-fees"></span>Upfront Charges: <strong class="tabular" id="leg-fees">—</strong></li>
+              </ul>
+            </section>
+
+            <section class="card">
+              <div class="card-head">
+                <h2>Save Loan to Database (CE2 API)</h2>
+              </div>
+              <form id="save-loan-form" class="save-inline" novalidate>
+                <div class="form-group">
+                  <label for="save-label">Loan Label *</label>
+                  <input id="save-label" type="text" maxlength="80" placeholder="e.g. HDFC Laptop Loan" required />
+                </div>
+                <div class="form-group">
+                  <label for="save-lender">Lender (Optional)</label>
+                  <input id="save-lender" type="text" maxlength="60" placeholder="e.g. HDFC Bank" />
+                </div>
+                <button type="submit" class="btn btn-primary" id="save-loan-btn">Save to CE2</button>
+              </form>
+              <div id="save-feedback" class="alert hidden" role="status"></div>
+            </section>
+
+            <section class="card">
+              <div class="card-head">
+                <h2>Amortization Schedule</h2>
+                <button type="button" id="toggle-schedule-btn" class="btn btn-ghost btn-sm hidden">Show all months</button>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table tabular">
+                  <thead>
+                    <tr>
+                      <th>Month</th>
+                      <th>Payment</th>
+                      <th>Principal</th>
+                      <th>Interest</th>
+                      <th>Balance</th>
+                    </tr>
+                  </thead>
+                  <tbody id="schedule-body"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: LOAN COMPARISON -->
+      <section id="tab-compare" class="tab-panel" aria-labelledby="tab-btn-compare">
+        <form id="compare-form" novalidate>
+          <div class="compare-grid">
+            <section class="card">
+              <h2>Offer A</h2>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="a-principal">Loan Amount (₹)</label>
+                  <input id="a-principal" type="number" min="1000" max="100000000" value="500000" required />
+                </div>
+                <div class="form-group">
+                  <label for="a-rate">Interest Rate (% p.a.)</label>
+                  <input id="a-rate" type="number" min="0" max="60" step="0.1" value="12" required />
+                </div>
+                <div class="form-group">
+                  <label for="a-months">Tenure (Months)</label>
+                  <input id="a-months" type="number" min="1" max="120" step="1" value="36" required />
+                </div>
+                <div class="form-group">
+                  <label for="a-fee">Processing Fee</label>
+                  <div class="inline-fee">
+                    <input id="a-fee" type="number" min="0" step="any" value="1" />
+                    <select id="a-fee-type" aria-label="Offer A fee type">
+                      <option value="percent">%</option>
+                      <option value="flat">₹</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="a-other">Other Upfront Charges (₹)</label>
+                <input id="a-other" type="number" min="0" step="any" value="0" />
+              </div>
+            </section>
+
+            <section class="card">
+              <h2>Offer B</h2>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="b-principal">Loan Amount (₹)</label>
+                  <input id="b-principal" type="number" min="1000" max="100000000" value="500000" required />
+                </div>
+                <div class="form-group">
+                  <label for="b-rate">Interest Rate (% p.a.)</label>
+                  <input id="b-rate" type="number" min="0" max="60" step="0.1" value="11" required />
+                </div>
+                <div class="form-group">
+                  <label for="b-months">Tenure (Months)</label>
+                  <input id="b-months" type="number" min="1" max="120" step="1" value="36" required />
+                </div>
+                <div class="form-group">
+                  <label for="b-fee">Processing Fee</label>
+                  <div class="inline-fee">
+                    <input id="b-fee" type="number" min="0" step="any" value="3.5" />
+                    <select id="b-fee-type" aria-label="Offer B fee type">
+                      <option value="percent">%</option>
+                      <option value="flat">₹</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="b-other">Other Upfront Charges (₹)</label>
+                <input id="b-other" type="number" min="0" step="any" value="0" />
+              </div>
+            </section>
+          </div>
+
+          <div id="compare-form-error" class="alert alert-error hidden" role="alert"></div>
+
+          <div class="compare-actions">
+            <button type="submit" class="btn btn-primary">Compare Offers</button>
+          </div>
+        </form>
+
+        <section class="winner-banner" id="compare-winner-card">
+          <h2 id="compare-winner-title">Comparison Result</h2>
+          <ul id="compare-insights" class="insights-list"></ul>
+        </section>
+
+        <section class="card">
+          <h2>Side-by-Side Cost Comparison</h2>
+          <div class="table-wrap">
+            <table class="data-table tabular">
+              <thead>
+                <tr>
+                  <th>Metric</th>
+                  <th>Offer A</th>
+                  <th>Offer B</th>
+                </tr>
+              </thead>
+              <tbody id="compare-table-body"></tbody>
+            </table>
+          </div>
+          <p class="field-hint">Green highlights the lower (better) figure for each row.</p>
+        </section>
+      </section>
+
+      <!-- TAB 3: SAVED LOANS FROM CE2 -->
+      <section id="tab-saved" class="tab-panel" aria-labelledby="tab-btn-saved">
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>Saved Loan Records</h2>
+              <p class="muted-text">Stored in MongoDB Atlas via CE2 <code>/api/loans</code> endpoints.</p>
+            </div>
+            <button type="button" id="refresh-loans-btn" class="btn btn-secondary">Refresh</button>
+          </div>
+
+          <div id="saved-feedback" class="alert hidden" role="status"></div>
+          <div id="saved-loans-list" class="saved-list"></div>
+        </section>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <p>
+          LoanLens CE1 is an educational personal loan analyzer built with HTML5, CSS3, and Vanilla ES6+ JavaScript, connected to
+          the CE2 Express + MongoDB Atlas backend.
+        </p>
+      </div>
+    </footer>
+
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>
