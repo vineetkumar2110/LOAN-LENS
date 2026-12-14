@@ -35,9 +35,6 @@ LOAN-LENS/
 │   │   ├── styles/       # Tailwind theme tokens & base CSS
 │   │   └── utils/        # Indian formatting & client-side validation
 │   └── README.md
-├── docs/
-│   └── LEARNING_GUIDE.md
-├── VIVA_GUIDE.md         # Project evaluation & viva preparation guide
 ├── .gitignore
 └── README.md
 ```
